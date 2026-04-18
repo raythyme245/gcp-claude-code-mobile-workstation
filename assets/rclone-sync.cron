@@ -1,0 +1,24 @@
+# rclone-sync.cron
+# Two-way sync between VM and Google Drive via rclone, scheduled every 30min.
+# Install with: crontab -e  (then paste the contents below)
+#
+# Prerequisites:
+#   - rclone installed (curl https://rclone.org/install.sh | sudo bash)
+#   - a remote named "gdrive" configured (see appendix-rclone-setup.md)
+#   - directories ~/claude-vm/{drive-upload,drive-download,logs} exist
+#
+# Replace $USER and YourName with your actual username / Drive root folder.
+
+# cron's default PATH is narrow and rclone installs to /usr/bin on Ubuntu.
+PATH=/usr/local/bin:/usr/bin:/bin
+SHELL=/bin/bash
+
+# Every 30 min: VM -> Google Drive (upload, VM is source of truth)
+*/30 * * * * /usr/bin/flock -n /tmp/rclone-up.lock /usr/bin/rclone sync /home/$USER/claude-vm/drive-upload/ gdrive:YourName/gcp-upload/ --log-file=/home/$USER/claude-vm/logs/upload.log --log-level INFO
+
+# Every 30 min: Google Drive -> VM (download, Drive is source of truth)
+# Offset by 15 min to avoid running both directions simultaneously.
+15,45 * * * * /usr/bin/flock -n /tmp/rclone-down.lock /usr/bin/rclone sync gdrive:YourName/gcp-download/ /home/$USER/claude-vm/drive-download/ --log-file=/home/$USER/claude-vm/logs/download.log --log-level INFO
+
+# Weekly log rotation: delete logs older than 14 days, Sunday 3am.
+0 3 * * 0 find /home/$USER/claude-vm/logs/ -name "*.log" -mtime +14 -delete

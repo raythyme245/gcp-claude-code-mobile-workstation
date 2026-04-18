@@ -1,0 +1,14 @@
+[Unit]
+Description=Claude Code for Android remote access
+After=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+WorkingDirectory=%h/claude-vm
+Environment="TERM=xterm-256color"
+ExecStart=%h/bin/claude-tmux-start.sh
+ExecStop=/usr/bin/tmux -L android kill-server
+
+[Install]
+WantedBy=default.target
